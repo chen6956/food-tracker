@@ -14,6 +14,7 @@ interface NutritionData {
 interface ChatInputProps {
   onAnalyzeText: (text: string) => void;
   onAnalyzeImage: (base64: string) => void;
+  onAnalyzeImageWithText: (base64: string, text: string) => void;
   onConfirm: (data: NutritionData) => void;
   onReject: () => void;
   pendingData: NutritionData | null;
@@ -23,6 +24,7 @@ interface ChatInputProps {
 export default function ChatInput({
   onAnalyzeText,
   onAnalyzeImage,
+  onAnalyzeImageWithText,
   onConfirm,
   onReject,
   pendingData,
@@ -30,19 +32,31 @@ export default function ChatInput({
 }: ChatInputProps) {
   const [input, setInput] = useState("");
   const [showImageOptions, setShowImageOptions] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim()) return;
-    onAnalyzeText(input.trim());
+    if (isAnalyzing) return;
+
+    if (selectedImage && input.trim()) {
+      onAnalyzeImageWithText(selectedImage, input.trim());
+    } else if (selectedImage) {
+      onAnalyzeImage(selectedImage);
+    } else if (input.trim()) {
+      onAnalyzeText(input.trim());
+    } else {
+      return;
+    }
+
     setInput("");
+    setSelectedImage(null);
   };
 
   const handleFileSelect = async (file: File) => {
     const reader = new FileReader();
     reader.onload = (e) => {
       const base64 = e.target?.result as string;
-      onAnalyzeImage(base64);
+      setSelectedImage(base64);
     };
     reader.readAsDataURL(file);
     setShowImageOptions(false);
@@ -134,6 +148,26 @@ export default function ChatInput({
 
       {/* Input area */}
       <div className="max-w-lg mx-auto px-4 py-3">
+        {/* Image preview */}
+        {selectedImage && (
+          <div className="mb-2 flex items-start gap-2">
+            <div className="relative inline-block">
+              <img
+                src={selectedImage}
+                alt="Selected"
+                className="w-20 h-20 object-cover rounded-xl border border-gray-200"
+              />
+              <button
+                type="button"
+                onClick={() => setSelectedImage(null)}
+                className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-gray-900 text-white rounded-full flex items-center justify-center hover:bg-gray-700 cursor-pointer"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="flex items-center gap-2">
           <div className="relative">
             <button
@@ -169,14 +203,18 @@ export default function ChatInput({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={
-              isAnalyzing ? "Analyzing..." : "Describe what you ate..."
+              isAnalyzing
+                ? "Analyzing..."
+                : selectedImage
+                ? "Add details (optional)..."
+                : "Describe what you ate..."
             }
             disabled={isAnalyzing}
             className="flex-1 py-2.5 px-4 rounded-xl bg-gray-100 text-gray-900 placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300 disabled:opacity-50"
           />
           <button
             type="submit"
-            disabled={!input.trim() || isAnalyzing}
+            disabled={(!input.trim() && !selectedImage) || isAnalyzing}
             className="p-2.5 rounded-xl bg-gray-900 text-white hover:bg-gray-800 disabled:opacity-30 disabled:hover:bg-gray-900 transition-colors duration-200 cursor-pointer"
           >
             <svg

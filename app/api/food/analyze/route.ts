@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { analyzeFoodFromText, analyzeFoodFromImage } from "@/lib/openai";
+import { analyzeFoodFromText, analyzeFoodFromImage, analyzeFoodFromImageWithText } from "@/lib/openai";
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { type, content } = body;
+    const { type, content, text } = body;
 
     if (!type || !content) {
       return NextResponse.json(
@@ -19,6 +19,14 @@ export async function POST(request: NextRequest) {
       result = await analyzeFoodFromText(content);
     } else if (type === "image") {
       result = await analyzeFoodFromImage(content);
+    } else if (type === "image_with_text") {
+      if (!text) {
+        return NextResponse.json(
+          { error: "Missing text for image_with_text type" },
+          { status: 400 }
+        );
+      }
+      result = await analyzeFoodFromImageWithText(content, text);
     } else {
       return NextResponse.json({ error: "Invalid type" }, { status: 400 });
     }

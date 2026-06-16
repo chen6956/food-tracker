@@ -176,6 +176,37 @@ export default function HomePage() {
     }
   };
 
+  const handleAnalyzeImageWithText = async (base64: string, text: string) => {
+    addMessage("user", `${text} (with photo)`);
+    setIsAnalyzing(true);
+
+    try {
+      const res = await fetch("/api/food/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "image_with_text", content: base64, text }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        addMessage("ai", data.error || "Could not analyze. Please try again.");
+        return;
+      }
+
+      setPendingData(data);
+      addMessage(
+        "ai",
+        `I found: **${data.name}** — ${data.calories} kcal, ${data.carbs}g carbs, ${data.protein}g protein, ${data.fat}g fat. Add this to today's intake?`,
+        data
+      );
+    } catch {
+      addMessage("ai", "Something went wrong. Please try again.");
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
   const handleConfirm = async (data: NutritionData) => {
     try {
       const res = await fetch("/api/food", {
@@ -304,6 +335,7 @@ export default function HomePage() {
       <ChatInput
         onAnalyzeText={handleAnalyzeText}
         onAnalyzeImage={handleAnalyzeImage}
+        onAnalyzeImageWithText={handleAnalyzeImageWithText}
         onConfirm={handleConfirm}
         onReject={handleReject}
         pendingData={pendingData}
